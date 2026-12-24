@@ -17,7 +17,7 @@ export function ProfilePage() {
   const [selectedInvoice, setSelectedInvoice] = useState<Order | null>(null);
   const [loadingOrders, setLoadingOrders] = useState(true);
 
-  const [profileForm, setProfileForm] = useState({ full_name: '', phone: '' });
+  const [profileForm, setProfileForm] = useState({ full_name: '', phone: '', email: '' });
   const [pwForm, setPwForm] = useState({ current_password: '', new_password: '' });
   const [addrForm, setAddrForm] = useState({
     label: 'Warehouse / Workshop',
@@ -33,7 +33,7 @@ export function ProfilePage() {
 
   useEffect(() => {
     if (!user) return;
-    setProfileForm({ full_name: user.full_name, phone: user.phone });
+    setProfileForm({ full_name: user.full_name, phone: user.phone, email: user.email || '' });
     setAddrForm((prev) => ({ ...prev, full_name: user.full_name, phone: user.phone }));
     api
       .getMyOrders()
@@ -124,7 +124,8 @@ export function ProfilePage() {
               {user.full_name}
             </h1>
             <p className="text-xs text-[#202938]/70 font-mono-num">
-              {user.email} &middot; {user.phone}
+              {user.phone}
+              {user.email ? ` · ${user.email}` : ''}
             </p>
           </div>
           <button
@@ -378,6 +379,18 @@ export function ProfilePage() {
                   value={profileForm.phone}
                   onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
                   className="w-full border border-[#BFC8D2] rounded-md px-3.5 py-2.5 text-sm font-mono-num"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-[#12345A]">
+                  Email Address <span className="font-normal text-[#202938]/60">(Optional)</span>
+                </label>
+                <input
+                  type="email"
+                  value={profileForm.email}
+                  onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                  placeholder="Optional"
+                  className="w-full border border-[#BFC8D2] rounded-md px-3.5 py-2.5 text-sm"
                 />
               </div>
               <button

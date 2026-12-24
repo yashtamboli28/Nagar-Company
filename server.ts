@@ -76,6 +76,9 @@ async function startServer() {
   app.use('/api/admin/login', authLimiter);
   app.use('/api/admin/bootstrap', authLimiter);
   app.use('/api', apiLimiter, apiRouter);
+  app.use('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
 
   if (isProd) {
     const distDir = path.resolve(process.cwd(), 'dist');

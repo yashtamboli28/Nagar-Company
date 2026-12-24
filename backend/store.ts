@@ -965,9 +965,33 @@ class DataStore {
   }
 
   // ---------- Customer Auth & Profiles ----------
+  normalizePhone(phone: string): string {
+    const digits = phone.replace(/\D/g, '');
+    if (digits.length > 10 && digits.startsWith('91')) {
+      return digits.slice(-10);
+    }
+    return digits;
+  }
+
   findProfileByEmail(email: string): StoredProfile | undefined {
     const normalized = email.trim().toLowerCase();
-    return this.db.profiles.find((p) => p.email.toLowerCase() === normalized);
+    if (!normalized) return undefined;
+    return this.db.profiles.find((p) => p.email && p.email.toLowerCase() === normalized);
+  }
+
+  findProfileByPhone(phone: string): StoredProfile | undefined {
+    const normalized = this.normalizePhone(phone);
+    if (!normalized) return undefined;
+    return this.db.profiles.find((p) => this.normalizePhone(p.phone) === normalized);
+  }
+
+  findProfileByIdentifier(identifier: string): StoredProfile | undefined {
+    const trimmed = identifier.trim();
+    if (!trimmed) return undefined;
+    if (trimmed.includes('@')) {
+      return this.findProfileByEmail(trimmed);
+    }
+    return this.findProfileByPhone(trimmed);
   }
 
   findProfileById(id: string): Profile | undefined {
@@ -977,18 +1001,19 @@ class DataStore {
 
   createCustomer(input: {
     full_name: string;
-    email: string;
+    email?: string;
     phone: string;
     password_hash: string;
   }): Profile {
     const now = new Date().toISOString();
+    const cleanEmail = (input.email || '').trim().toLowerCase();
     const profile: StoredProfile = {
       id: generateId('cust'),
       full_name: input.full_name,
-      email: input.email.trim().toLowerCase(),
-      phone: input.phone.trim(),
+      email: cleanEmail,
+      phone: this.normalizePhone(input.phone) || input.phone.trim(),
       role: 'customer',
-      email_verified: true,
+      email_verified: Boolean(cleanEmail),
       password_hash: input.password_hash,
       created_at: now,
       updated_at: now,
@@ -998,11 +1023,12 @@ class DataStore {
     return this.toPublicProfile(profile);
   }
 
-  updateProfile(id: string, patch: { full_name?: string; phone?: string }): Profile | undefined {
+  updateProfile(id: string, patch: { full_name?: string; phone?: string; email?: string }): Profile | undefined {
     const profile = this.db.profiles.find((p) => p.id === id);
     if (!profile) return undefined;
     if (patch.full_name !== undefined) profile.full_name = patch.full_name;
-    if (patch.phone !== undefined) profile.phone = patch.phone;
+    if (patch.phone !== undefined) profile.phone = this.normalizePhone(patch.phone) || patch.phone.trim();
+    if (patch.email !== undefined) profile.email = patch.email.trim().toLowerCase();
     profile.updated_at = new Date().toISOString();
     this.commit();
     return this.toPublicProfile(profile);

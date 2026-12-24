@@ -84,16 +84,16 @@ export const api = {
   getProduct: (id: string) =>
     http.get<{ product: Product; related: Product[] }>(`/products/${encodeURIComponent(id)}`).then((r) => r.data),
 
-  register: (payload: { full_name: string; email: string; phone: string; password: string }) =>
+  register: (payload: { full_name: string; email?: string; phone: string; password: string }) =>
     http.post<{ token: string; user: Profile }>('/auth/register', payload).then((r) => r.data),
-  login: (payload: { email: string; password: string }) =>
+  login: (payload: { identifier: string; password: string }) =>
     http.post<{ token: string; user: Profile }>('/auth/login', payload).then((r) => r.data),
-  forgotPassword: (email: string) =>
-    http.post<{ message: string }>('/auth/forgot-password', { email }).then((r) => r.data),
+  forgotPassword: (identifier: string) =>
+    http.post<{ message: string }>('/auth/forgot-password', { identifier }).then((r) => r.data),
   logout: () => http.post('/auth/logout').then((r) => r.data),
   getMe: () => http.get<{ user: Profile }>('/auth/me').then((r) => r.data.user),
 
-  updateProfile: (payload: { full_name?: string; phone?: string }) =>
+  updateProfile: (payload: { full_name?: string; phone?: string; email?: string }) =>
     http.patch<{ profile: Profile }>('/profile', payload).then((r) => r.data.profile),
   changePassword: (payload: { current_password: string; new_password: string }) =>
     http.post<{ message: string }>('/profile/change-password', payload).then((r) => r.data),

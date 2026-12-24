@@ -77,7 +77,8 @@ export function InvoiceModal({ order, config, onClose }: InvoiceModalProps) {
                 {addr.city}, {addr.state} - {addr.pincode}
               </p>
               <p className="text-xs text-[#202938]/75 font-mono-num mt-1">
-                {addr.phone} &middot; {addr.email}
+                {addr.phone}
+                {addr.email ? ` · ${addr.email}` : ''}
               </p>
             </div>
             <div className="sm:text-right">

@@ -329,12 +329,14 @@ export function CheckoutPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-[#12345A]">Email Address *</label>
+                <label className="text-xs font-semibold text-[#12345A]">
+                  Email Address <span className="font-normal text-[#202938]/60">(Optional)</span>
+                </label>
                 <input
-                  required
                   type="email"
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  placeholder="Optional — leave blank if you don't have an email"
                   className="w-full border border-[#BFC8D2] rounded-md px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#2878B9]"
                 />
               </div>

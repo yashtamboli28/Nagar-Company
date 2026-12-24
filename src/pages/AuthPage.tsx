@@ -16,6 +16,7 @@ export function AuthPage() {
   const navigate = useNavigate();
 
   const [fullName, setFullName] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -31,7 +32,7 @@ export function AuthPage() {
     setSubmitting(true);
     try {
       if (mode === 'login') {
-        const res = await api.login({ email, password });
+        const res = await api.login({ identifier: identifier.trim(), password });
         await loginCustomer(res.token, res.user);
         notify(`Welcome back, ${res.user.full_name}.`, 'success');
         navigate(redirect);
@@ -41,12 +42,17 @@ export function AuthPage() {
           setSubmitting(false);
           return;
         }
-        const res = await api.register({ full_name: fullName, email, phone, password });
+        const res = await api.register({
+          full_name: fullName.trim(),
+          phone: phone.trim(),
+          email: email.trim() || undefined,
+          password,
+        });
         await loginCustomer(res.token, res.user);
         notify('Account created successfully.', 'success');
         navigate(redirect);
       } else {
-        const res = await api.forgotPassword(email);
+        const res = await api.forgotPassword(identifier.trim());
         setInfoMsg(res.message);
       }
     } catch (err) {
@@ -70,10 +76,10 @@ export function AuthPage() {
           </h1>
           <p className="text-xs text-[#202938]/70">
             {mode === 'login'
-              ? 'Access your orders, invoices, and delivery addresses.'
+              ? 'Sign in using your registered mobile number or email address.'
               : mode === 'register'
-              ? 'Register to order wheel rims online and track shipments.'
-              : 'Enter your registered email to request password recovery.'}
+              ? 'Register with your mobile number. Email address is optional.'
+              : 'Enter your registered mobile number or email address.'}
           </p>
         </div>
 
@@ -118,7 +124,7 @@ export function AuthPage() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {mode === 'register' && (
+          {mode === 'register' ? (
             <>
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-[#12345A]">Full Name *</label>
@@ -135,25 +141,44 @@ export function AuthPage() {
                 <input
                   required
                   type="tel"
+                  inputMode="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="10-digit mobile number"
                   className="w-full border border-[#BFC8D2] rounded-md px-3.5 py-2.5 text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-[#2878B9]"
                 />
               </div>
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-[#12345A]">
+                  Email Address <span className="font-normal text-[#202938]/60">(Optional)</span>
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Leave blank if you don't have an email"
+                  className="w-full border border-[#BFC8D2] rounded-md px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#2878B9]"
+                />
+                <p className="text-[11px] text-[#202938]/60">
+                  No email? You can still register and log in anytime with your mobile number.
+                </p>
+              </div>
             </>
+          ) : (
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[#12345A]">
+                Mobile Number or Email Address *
+              </label>
+              <input
+                required
+                type="text"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder="e.g. 9829011223 or name@example.com"
+                className="w-full border border-[#BFC8D2] rounded-md px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#2878B9]"
+              />
+            </div>
           )}
-
-          <div className="space-y-1">
-            <label className="text-xs font-semibold text-[#12345A]">Email Address *</label>
-            <input
-              required
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full border border-[#BFC8D2] rounded-md px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#2878B9]"
-            />
-          </div>
 
           {mode !== 'forgot' && (
             <div className="space-y-1">
@@ -194,7 +219,7 @@ export function AuthPage() {
               ? 'Sign In'
               : mode === 'register'
               ? 'Create Account'
-              : 'Send Recovery Link'}
+              : 'Request Recovery'}
           </button>
         </form>
 

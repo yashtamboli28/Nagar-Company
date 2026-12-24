@@ -28,19 +28,36 @@ export const apiRouter = Router();
 
 const registerSchema = z.object({
   full_name: z.string().trim().min(2).max(120),
-  email: z.string().trim().email().max(160),
-  phone: z.string().trim().regex(/^[0-9+\-\s]{10,16}$/, 'Enter a valid mobile number'),
+  email: z
+    .string()
+    .trim()
+    .max(160)
+    .optional()
+    .default('')
+    .refine((v) => v === '' || z.string().email().safeParse(v).success, 'Enter a valid email address'),
+  phone: z.string().trim().regex(/^[0-9+\-\s]{10,16}$/, 'Enter a valid 10-digit mobile number'),
   password: z.string().min(8, 'Password must be at least 8 characters').max(120),
 });
 
-const loginSchema = z.object({
-  email: z.string().trim().email(),
-  password: z.string().min(1),
-});
+const loginSchema = z
+  .object({
+    identifier: z.string().trim().min(1).max(160).optional(),
+    email: z.string().trim().min(1).max(160).optional(),
+    password: z.string().min(1),
+  })
+  .refine((d) => Boolean(d.identifier || d.email), {
+    message: 'Enter your mobile number or email address.',
+  });
 
 const profileUpdateSchema = z.object({
   full_name: z.string().trim().min(2).max(120).optional(),
   phone: z.string().trim().regex(/^[0-9+\-\s]{10,16}$/).optional(),
+  email: z
+    .string()
+    .trim()
+    .max(160)
+    .optional()
+    .refine((v) => v === undefined || v === '' || z.string().email().safeParse(v).success, 'Enter a valid email address'),
 });
 
 const passwordChangeSchema = z.object({
@@ -72,7 +89,13 @@ const orderCreateSchema = z.object({
   shipping_address: z.object({
     full_name: z.string().trim().min(2).max(120),
     phone: z.string().trim().regex(/^[0-9+\-\s]{10,16}$/),
-    email: z.string().trim().email().max(160),
+    email: z
+      .string()
+      .trim()
+      .max(160)
+      .optional()
+      .default('')
+      .refine((v) => v === '' || z.string().email().safeParse(v).success, 'Enter a valid email address'),
     address_line: z.string().trim().min(5).max(300),
     city: z.string().trim().min(2).max(80),
     state: z.string().trim().min(2).max(80),
@@ -139,20 +162,25 @@ apiRouter.post('/auth/register', (req: Request, res: Response) => {
     res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid registration data.' });
     return;
   }
-  const existing = db.findProfileByEmail(parsed.data.email);
-  if (existing) {
-    res.status(409).json({ error: 'An account with this email already exists.' });
+  const existingPhone = db.findProfileByPhone(parsed.data.phone);
+  if (existingPhone) {
+    res.status(409).json({ error: 'An account with this mobile number already exists.' });
+    return;
+  }
+  const cleanEmail = (parsed.data.email || '').trim().toLowerCase();
+  if (cleanEmail && db.findProfileByEmail(cleanEmail)) {
+    res.status(409).json({ error: 'An account with this email address already exists.' });
     return;
   }
   const profile = db.createCustomer({
     full_name: sanitizeText(parsed.data.full_name),
-    email: parsed.data.email,
+    email: cleanEmail,
     phone: sanitizeText(parsed.data.phone),
     password_hash: hashPassword(parsed.data.password),
   });
   const session = createSession({
     userId: profile.id,
-    email: profile.email,
+    email: profile.email || profile.phone,
     role: 'customer',
     fullName: profile.full_name,
   });
@@ -162,17 +190,18 @@ apiRouter.post('/auth/register', (req: Request, res: Response) => {
 apiRouter.post('/auth/login', (req: Request, res: Response) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Please provide a valid email and password.' });
+    res.status(400).json({ error: 'Please provide your mobile number or email and password.' });
     return;
   }
-  const found = db.findProfileByEmail(parsed.data.email);
+  const identifier = (parsed.data.identifier || parsed.data.email || '').trim();
+  const found = db.findProfileByIdentifier(identifier);
   if (!found || !verifyPassword(parsed.data.password, found.password_hash)) {
-    res.status(401).json({ error: 'Invalid email or password.' });
+    res.status(401).json({ error: 'Invalid mobile number/email or password.' });
     return;
   }
   const session = createSession({
     userId: found.id,
-    email: found.email,
+    email: found.email || found.phone,
     role: 'customer',
     fullName: found.full_name,
   });
@@ -181,15 +210,21 @@ apiRouter.post('/auth/login', (req: Request, res: Response) => {
 });
 
 apiRouter.post('/auth/forgot-password', (req: Request, res: Response) => {
-  const parsed = z.object({ email: z.string().trim().email() }).safeParse(req.body);
+  const parsed = z
+    .object({
+      identifier: z.string().trim().min(3).max(160).optional(),
+      email: z.string().trim().min(3).max(160).optional(),
+    })
+    .refine((d) => Boolean(d.identifier || d.email))
+    .safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Enter a valid email address.' });
+    res.status(400).json({ error: 'Enter your registered mobile number or email address.' });
     return;
   }
-  // Always return neutral confirmation to prevent account enumeration
+  // Neutral confirmation to prevent account enumeration
   res.json({
     message:
-      'If an account exists for that email address, password recovery instructions will be sent once transactional email is configured.',
+      'If an account matches that mobile number or email, please check your email or contact NAGAR & COMPANY support (+91 8302666504) for password reset assistance.',
   });
 });
 
@@ -275,9 +310,25 @@ apiRouter.patch('/profile', requireAuth, (req: AuthenticatedRequest, res: Respon
     res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid profile data.' });
     return;
   }
-  const updated = db.updateProfile(req.session!.userId, {
+  const userId = req.session!.userId;
+  if (parsed.data.phone) {
+    const existingPhone = db.findProfileByPhone(parsed.data.phone);
+    if (existingPhone && existingPhone.id !== userId) {
+      res.status(409).json({ error: 'Another account is already using this mobile number.' });
+      return;
+    }
+  }
+  if (parsed.data.email !== undefined && parsed.data.email.trim() !== '') {
+    const existingEmail = db.findProfileByEmail(parsed.data.email);
+    if (existingEmail && existingEmail.id !== userId) {
+      res.status(409).json({ error: 'Another account is already using this email address.' });
+      return;
+    }
+  }
+  const updated = db.updateProfile(userId, {
     full_name: parsed.data.full_name ? sanitizeText(parsed.data.full_name) : undefined,
     phone: parsed.data.phone ? sanitizeText(parsed.data.phone) : undefined,
+    email: parsed.data.email !== undefined ? parsed.data.email.trim().toLowerCase() : undefined,
   });
   if (!updated) {
     res.status(404).json({ error: 'Profile not found.' });
@@ -646,8 +697,13 @@ apiRouter.post('/admin/bootstrap', (req: Request, res: Response) => {
   }
 });
 
+const adminLoginSchema = z.object({
+  email: z.string().trim().email(),
+  password: z.string().min(1),
+});
+
 apiRouter.post('/admin/login', (req: Request, res: Response) => {
-  const parsed = loginSchema.safeParse(req.body);
+  const parsed = adminLoginSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Enter a valid email and password.' });
     return;

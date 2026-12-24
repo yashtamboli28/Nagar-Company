@@ -103,7 +103,7 @@ export async function dispatchNewOrderNotifications(
     `Order ID: ${order.order_number}`,
     `Customer: ${order.customer_name}`,
     `Phone: ${order.customer_phone}`,
-    `Email: ${order.customer_email}`,
+    `Email: ${order.customer_email || 'Not provided'}`,
     `Delivery Address: ${addressLine}`,
     `Payment Method: ${order.payment_method.toUpperCase()}`,
     `Payment Status: ${order.payment_status}`,
@@ -161,46 +161,48 @@ export async function dispatchNewOrderNotifications(
     created_at: new Date().toISOString(),
   });
 
-  // 3. Customer Confirmation Email
-  const customerSubject = `Order Confirmation — ${order.order_number} | ${settings.company_name}`;
-  const customerBody = [
-    `Dear ${order.customer_name},`,
-    '',
-    `Thank you for your order with ${settings.company_name}.`,
-    `Order Number: ${order.order_number}`,
-    `Order Status: ${order.order_status}`,
-    `Payment Method: ${order.payment_method.toUpperCase()} (${order.payment_status})`,
-    '',
-    'Items:',
-    itemsText,
-    '',
-    `Subtotal: ${formatINR(order.subtotal)}`,
-    `GST: ${formatINR(order.tax_amount)}`,
-    `Shipping: ${formatINR(order.shipping_charge)}`,
-    `Total Amount: ${formatINR(order.total_amount)}`,
-    '',
-    `Delivery Address: ${addressLine}`,
-    `Support Phone: ${settings.phone}`,
-  ].join('\n');
+  // 3. Customer Confirmation Email (only when customer provided an email address)
+  if (order.customer_email && order.customer_email.includes('@')) {
+    const customerSubject = `Order Confirmation — ${order.order_number} | ${settings.company_name}`;
+    const customerBody = [
+      `Dear ${order.customer_name},`,
+      '',
+      `Thank you for your order with ${settings.company_name}.`,
+      `Order Number: ${order.order_number}`,
+      `Order Status: ${order.order_status}`,
+      `Payment Method: ${order.payment_method.toUpperCase()} (${order.payment_status})`,
+      '',
+      'Items:',
+      itemsText,
+      '',
+      `Subtotal: ${formatINR(order.subtotal)}`,
+      `GST: ${formatINR(order.tax_amount)}`,
+      `Shipping: ${formatINR(order.shipping_charge)}`,
+      `Total Amount: ${formatINR(order.total_amount)}`,
+      '',
+      `Delivery Address: ${addressLine}`,
+      `Support Phone: ${settings.phone}`,
+    ].join('\n');
 
-  const custRes = await sendEmailViaResend({
-    to: order.customer_email,
-    subject: customerSubject,
-    text: customerBody,
-  });
+    const custRes = await sendEmailViaResend({
+      to: order.customer_email,
+      subject: customerSubject,
+      text: customerBody,
+    });
 
-  store.recordNotification({
-    id: generateId('ntf'),
-    channel: 'email',
-    recipient: order.customer_email,
-    event_type: 'customer_order_confirmation',
-    subject: customerSubject,
-    body: customerBody,
-    status: custRes.status,
-    error_message: custRes.error,
-    order_id: order.id,
-    created_at: new Date().toISOString(),
-  });
+    store.recordNotification({
+      id: generateId('ntf'),
+      channel: 'email',
+      recipient: order.customer_email,
+      event_type: 'customer_order_confirmation',
+      subject: customerSubject,
+      body: customerBody,
+      status: custRes.status,
+      error_message: custRes.error,
+      order_id: order.id,
+      created_at: new Date().toISOString(),
+    });
+  }
 }
 
 export async function dispatchOrderStatusNotification(
@@ -208,6 +210,9 @@ export async function dispatchOrderStatusNotification(
   order: Order,
   note: string
 ): Promise<void> {
+  if (!order.customer_email || !order.customer_email.includes('@')) {
+    return;
+  }
   const settings = store.getSettings();
   const subject = `Order Update: ${order.order_number} is now ${order.order_status}`;
   const body = [
