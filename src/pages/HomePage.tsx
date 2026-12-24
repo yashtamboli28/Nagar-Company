@@ -16,7 +16,7 @@ export function HomePage() {
     api
       .getProducts({ featured: true })
       .then((data) => {
-        if (active) setFeatured(data.slice(0, 6));
+        if (active && Array.isArray(data)) setFeatured(data.slice(0, 6));
       })
       .catch(() => {})
       .finally(() => {

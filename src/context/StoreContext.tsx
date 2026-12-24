@@ -96,8 +96,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const refreshCatalogMeta = useCallback(async () => {
     try {
       const [cfg, cats] = await Promise.all([api.getPublicConfig(), api.getCategories()]);
-      setConfig(cfg);
-      setCategories(cats);
+      if (cfg && typeof cfg === 'object' && !Array.isArray(cfg)) {
+        setConfig(cfg);
+      }
+      if (Array.isArray(cats)) {
+        setCategories(cats);
+      }
     } catch {
       // Quiet retry on user navigation
     }
@@ -111,7 +115,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!user) return;
     try {
       const res = await api.getCart();
-      setCartItems(res.items);
+      if (Array.isArray(res?.items)) {
+        setCartItems(res.items);
+      }
     } catch {
       // Ignore transient cart sync errors
     }

@@ -35,7 +35,12 @@ export function ProductsPage() {
 
   // Load unfiltered list once for dynamic facet options
   useEffect(() => {
-    api.getProducts().then(setAllProducts).catch(() => {});
+    api
+      .getProducts()
+      .then((data) => {
+        if (Array.isArray(data)) setAllProducts(data);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -57,7 +62,7 @@ export function ProductsPage() {
         sort: sortBy,
       })
       .then((data) => {
-        if (active) setProducts(data);
+        if (active && Array.isArray(data)) setProducts(data);
       })
       .catch(() => {
         if (active) setError('Unable to load wheel rims right now. Please try again.');
